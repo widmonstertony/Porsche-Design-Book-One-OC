@@ -30,25 +30,57 @@ def check(path):
         for item in cfg[section][entries]:
             if item["Enabled"]:
                 require((oc / directory / item["Path"]).is_file(), item["Path"])
-    enabled = set()
+    enabled = {}
+    bundle_ids = set()
     for item in cfg["Kernel"]["Add"]:
         if not item["Enabled"]:
             continue
         name = item["BundlePath"]
         require(name not in enabled, "Duplicate " + name)
-        enabled.add(name)
+        enabled[name] = item
         bundle = oc / "Kexts" / name
         info = read(bundle / item["PlistPath"])
+        identifier = info["CFBundleIdentifier"]
+        require(identifier not in bundle_ids, "Duplicate enabled identifier " + identifier)
+        bundle_ids.add(identifier)
         if item["ExecutablePath"]:
             binary = bundle / item["ExecutablePath"]
-            require(binary.is_file() and binary.name == info["CFBundleExecutable"], name)
+            require(binary.is_file() and binary.stat().st_size > 0
+                    and binary.name == info["CFBundleExecutable"], name)
         if name == "AirportItlwm.kext":
             require("0x24f38086" in info["IOKitPersonalities"]["itlwm"]["IOPCIMatch"].lower().split(),
                     "AC 8260 PCI ID missing")
             require((item["MinKernel"], item["MaxKernel"]) == ("25.0.0", "25.99.99"), "Darwin range")
     require("AirportItlwm.kext" in enabled and "itlwm.kext" not in enabled, "Expected native Wi-Fi only")
     require({"BlueToolFixup.kext", "IntelBluetoothFirmware.kext", "USBPorts-MacBookPro.kext",
-             "NVMeFix.kext"} <= enabled and "IntelBTPatcher.kext" not in enabled, "Driver regression")
+             "NVMeFix.kext"} <= enabled.keys() and "IntelBTPatcher.kext" not in enabled, "Driver regression")
+    expected = {"SimpleHDA": "1.0.3", "Lilu": "1.7.2", "WhateverGreen-1.7.1": "1.7.1",
+                "VirtualSMC-1.3.8": "1.3.8", "SMCProcessor-1.3.8": "1.3.8",
+                "SMCBatteryManager-1.3.8": "1.3.8"}
+    for stem, version in expected.items():
+        name = stem + ".kext"
+        require(name in enabled, "Missing " + name)
+        info = read(oc / "Kexts" / name / enabled[name]["PlistPath"])
+        require(info["CFBundleVersion"] == version, "Review version of " + name)
+    order = list(enabled)
+    hda = enabled["SimpleHDA.kext"]
+    require(order.index("Lilu.kext") < order.index("SimpleHDA.kext")
+            and (hda["MinKernel"], hda["MaxKernel"]) == ("25.0.0", "25.99.99"),
+            "Check SimpleHDA load order and Darwin range")
+    require(enabled["AppleALC.kext"]["MaxKernel"] == "24.99.99"
+            and not {"AppleALC-Tahoe.kext", "VoodooHDA.kext"}.intersection(enabled),
+            "Conflicting audio drivers on Tahoe")
+    props = cfg["DeviceProperties"]["Add"]
+    audio = props["PciRoot(0x0)/Pci(0x1F,0x3)"]
+    flags = cfg["NVRAM"]["Add"][guid]["boot-args"].split()
+    require(flags.count("-shdavd") == 1 and "-shdaoff" not in flags
+            and not any(f.startswith(("alcid=", "shdaid=")) for f in flags)
+            and "alc-layout-id" not in audio and audio.get("layout-id") == (71).to_bytes(4, "little"),
+            "Use the generic backend and ALC255 layout 71")
+    gpu = props["PciRoot(0x0)/Pci(0x2,0x0)"]
+    require(gpu.get("disable-telemetry-load") == bytes([1, 0, 0, 0])
+            and gpu.get("force-online-framebuffers") == bytes(8) and "rps-control" not in gpu,
+            "Review HD 620 changes")
     usb = read(oc / "Kexts/USBPorts-MacBookPro.kext/Contents/Info.plist")
     ports = usb["IOKitPersonalities"][g["SystemProductName"] + "-XHC"]["IOProviderMergeProperties"]["ports"]
     require(len(ports) == len({v["port"] for v in ports.values()}) == 15, "USB port count")
@@ -62,9 +94,12 @@ def check(path):
 boot = check(oc / "config.plist")
 auto = check(root / "Profiles/AutoSlide.plist")
 args = boot["NVRAM"]["Add"][guid]
-require(args["boot-args"].endswith(" slide=5") and boot["Booter"]["Quirks"]["ProvideCustomSlide"],
+flags = args["boot-args"].split()
+require([f for f in flags if f.startswith("slide=")] == ["slide=5"]
+        and boot["Booter"]["Quirks"]["ProvideCustomSlide"],
         "Review slide settings")
-args["boot-args"] = args["boot-args"][:-len(" slide=5")]
+flags.remove("slide=5")
+args["boot-args"] = " ".join(flags)
 boot["Misc"]["Debug"].update(AppleDebug=False, Target=3)
 require(boot == auto, "Unexpected changes between profiles")
 print("Both Tahoe templates passed the file and configuration checks.")
