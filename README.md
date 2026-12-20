@@ -20,6 +20,25 @@ configuration read back after the last repair. The unused AppleALC-Tahoe entry
 was omitted. The current boot reached the desktop with Metal acceleration and
 Bluetooth. Shutdown reliability, dock display modes and internal audio remain open.
 
+## Native Wi-Fi trial on main
+
+The only functional change from the recovery branch is Wi-Fi. The [Eric-AirportItlwm
+Fix31 Tahoe Release](https://github.com/Ersiter/Eric-AirportItlwm/releases/tag/FIX31-20261109)
+bundle is named AirportItlwm.kext here. Its PCI table includes 0x24f38086.
+The archive SHA-256 is `741171027ad07d03c5c745d93c9251ef129ffdb295d10de20285e9bd24b266f9`.
+Upstream [source at ff82f3e](https://github.com/Ersiter/Eric-AirportItlwm/tree/ff82f3e).
+
+- AirportItlwm is limited to Darwin 25. Only one Wi-Fi driver is enabled.
+  Leave the system IO80211 and Skywalk components intact. No wireless root patch
+  or Bluetooth change is part of this trial.
+- After starting macOS, join a known network in System Settings → Wi-Fi. Check
+  transfer, reconnect, shutdown and cold boot before testing the dock.
+  HeliPort is only used for the fallback. AirDrop, Handoff, Instant Hotspot
+  and Universal Clipboard are unverified on this card and build.
+- Keep the original configuration available offline. If startup or association
+  fails, restore your personalized itlwm configuration using the recovery EFI
+  or Windows. The itlwm bundle is still present. Restore HeliPort at login.
+
 ## Boot and power
 
 - The default keeps the last successful boot's temporary `slide=5`, verbose output

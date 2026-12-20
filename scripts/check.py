@@ -46,7 +46,7 @@ def check(path):
             require("0x24f38086" in info["IOKitPersonalities"]["itlwm"]["IOPCIMatch"].lower().split(),
                     "AC 8260 PCI ID missing")
             require((item["MinKernel"], item["MaxKernel"]) == ("25.0.0", "25.99.99"), "Darwin range")
-    require(len(enabled & {"itlwm.kext", "AirportItlwm.kext"}) == 1, "Select one Wi-Fi driver")
+    require("AirportItlwm.kext" in enabled and "itlwm.kext" not in enabled, "Expected native Wi-Fi only")
     require({"BlueToolFixup.kext", "IntelBluetoothFirmware.kext", "USBPorts-MacBookPro.kext",
              "NVMeFix.kext"} <= enabled and "IntelBTPatcher.kext" not in enabled, "Driver regression")
     usb = read(oc / "Kexts/USBPorts-MacBookPro.kext/Contents/Info.plist")
