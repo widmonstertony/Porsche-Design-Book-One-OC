@@ -274,6 +274,46 @@
 				RFNEVA==
 				</data>
 			</dict>
+			<dict>
+				<key>Base</key>
+				<string></string>
+				<key>BaseSkip</key>
+				<integer>0</integer>
+				<key>Comment</key>
+				<string>Book One QP114: restore native XHC S3 wake only (GPE 6D)</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				FA9fUFJXAKRHUFJXCm0KAxQMX0RTVwNwaFBNRUU=
+				</data>
+				<key>Limit</key>
+				<integer>0</integer>
+				<key>Mask</key>
+				<data>
+				</data>
+				<key>OemTableId</key>
+				<data>
+				U0tMLVVMVAA=
+				</data>
+				<key>Replace</key>
+				<data>
+				FA9fUFJXAKRYUFJXCm0KAxQMX0RTVwNwaFBNRUU=
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+				<key>TableLength</key>
+				<integer>163131</integer>
+				<key>TableSignature</key>
+				<data>
+				RFNEVA==
+				</data>
+			</dict>
 		</array>
 		<key>Quirks</key>
 		<dict>
@@ -322,7 +362,7 @@
 			<key>ForceBooterSignature</key>
 			<false/>
 			<key>ForceExitBootServices</key>
-			<false/>
+			<true/>
 			<key>ProtectMemoryRegions</key>
 			<false/>
 			<key>ProtectSecureBoot</key>
@@ -342,7 +382,7 @@
 			<key>SignalAppleOS</key>
 			<false/>
 			<key>SyncRuntimePermissions</key>
-			<true/>
+			<false/>
 		</dict>
 	</dict>
 	<key>DeviceProperties</key>
@@ -447,6 +487,18 @@
 				<key>disable-telemetry-load</key>
 				<data>
 				AQAAAA==
+				</data>
+				<key>framebuffer-con0-flags</key>
+				<data>
+				mAEAAA==
+				</data>
+				<key>framebuffer-con0-enable</key>
+				<data>
+				AQAAAA==
+				</data>
+				<key>framebuffer-camellia</key>
+				<data>
+				AAAAAA==
 				</data>
 			</dict>
 		</dict>
@@ -645,7 +697,7 @@
 				<key>Comment</key>
 				<string></string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/CPUFriend</string>
 				<key>MaxKernel</key>
@@ -663,7 +715,7 @@
 				<key>Comment</key>
 				<string></string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string></string>
 				<key>MaxKernel</key>
@@ -1108,6 +1160,56 @@
 				<key>Skip</key>
 				<integer>0</integer>
 			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>Base</key>
+				<string>__ZN11IOHIDDevice12didTerminateEP9IOServicejPb</string>
+				<key>Comment</key>
+				<string>Book One Tahoe 25G83 - IOHIDFamily USB didTerminate (Dortania b7a0e07)</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				VUiJ5UFXQVZBVFNIictBidZJifdJifxIi4fIAAAASIt4
+				SOgAAAAASYuEJMgAAAD2QGgBdBGxAYiIsAAAAESJsLQA
+				AACIC0iLeEjoAAAAAEiLBQAAAABMiedMif5EifJIidlb
+				QVxBXkFfXf+gGAQAAA==
+				</data>
+				<key>Identifier</key>
+				<string>com.apple.iokit.IOHIDFamily</string>
+				<key>Limit</key>
+				<integer>112</integer>
+				<key>Mask</key>
+				<data>
+				////////////////////////////////////////////
+				//8AAAAA////////////////////////////////////
+				////////////AAAAAP///wAAAAD/////////////////
+				/////////////////w==
+				</data>
+				<key>MaxKernel</key>
+				<string>25.6.0</string>
+				<key>MinKernel</key>
+				<string>25.6.0</string>
+				<key>Replace</key>
+				<data>
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAADrNpCQkJCQAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAA==
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAA==
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+			</dict>
 		</array>
 		<key>Quirks</key>
 		<dict>
@@ -1218,7 +1320,7 @@
 			<key>DisplayDelay</key>
 			<integer>0</integer>
 			<key>DisplayLevel</key>
-			<integer>2147483650</integer>
+			<integer>2147483714</integer>
 			<key>LogModules</key>
 			<string>*</string>
 			<key>SysReport</key>
@@ -1410,7 +1512,7 @@
 				Rg==
 				</data>
 				<key>boot-args</key>
-				<string>darkwake=0 lilucpu=9 keepsyms=1 debug=0x100 forceRenderStandby=0 -v revpatch=sbvmm -shdavd</string>
+				<string>darkwake=0 lilucpu=9 keepsyms=1 debug=0x100 forceRenderStandby=0 -v revpatch=sbvmm -shdavd -btlfxboardid</string>
 				<key>csr-active-config</key>
 				<data>
 				AwAAAA==

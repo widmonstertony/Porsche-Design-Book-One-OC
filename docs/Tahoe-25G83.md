@@ -1,0 +1,105 @@
+# Book One testing on Tahoe 26.6.2 (25G83)
+
+## Startup
+
+The last restart completed userspace teardown in 7.175 seconds. The first
+OpenCore log began about six seconds later. All three attempts reached
+`EXITBS:START`, with the same 23 successful injections, one IOHID replacement
+and successful XCPM CFG-lock patching. The firmware reported CFG Lock 1,
+MAT 0 and usable slides 0–15.
+
+| Attempt | Slide | Next evidence |
+| --- | --- | --- |
+| First | 9 | New OpenCore log 9 seconds after handoff began |
+| Second | 7 | New OpenCore log 10 seconds after handoff began |
+| Third | 2 | Kernel log about 4 seconds later, then desktop |
+
+Ten of 36 distinct logs had a 9–10 second interval to the next start, eight
+before the display timing experiment. This is a proxy for retries. The gap
+includes firmware POST and cannot distinguish manual from automatic resets.
+Slide 3 appears in both successful and interrupted attempts. Earlier fixed
+slide 5 also had short retries. No single value establishes a safe cutoff.
+
+The first two attempts left no usable panic or kernel trace. On the successful
+attempt, NVMe initialization completed after two assertions. The first observed
+SimpleHDA and KBL framebuffer probes occurred about 24 seconds after handoff.
+The earlier resets predate those stages on the successful timeline. Logs from a
+successful run cannot identify the driver that failed on a different run.
+
+The [OpenCore retry option](https://github.com/acidanthera/OpenCorePkg/blob/1.0.7/Docs/Configuration.tex#L1560-L1571)
+handles a returned ExitBootServices error. It cannot handle an immediate reset.
+The [firmware memory settings](https://dortania.github.io/OpenCore-Install-Guide/troubleshooting/extended/kernel-issues.html)
+are specific to this machine. Keep slide selection automatic. Do not infer
+an EFI memory error solely from the last printed handoff line.
+
+To compare logs already collected without rebooting, run
+`python3 scripts/boot_history.py /path/to/saved/logs`. This prints firmware
+times, gap lengths, slide values, retry settings and successful injection
+counts. Files share one row per filename timestamp. Missing events yield empty
+fields. The short-gap threshold is 15 seconds. A RELEASE log can omit debug
+details. Keep raw logs, private EFI files and panic reports off public Git.
+
+## Sleep and audio
+
+| Check | Earlier configuration | Panel and Bluetooth changes | Additional niog=2 trial |
+| --- | --- | --- | --- |
+| Short AC sleep | 236 s | 82 s | 177 s |
+| Panel power | Timed out, status after 2123 ms | 260 ms | 261 ms |
+| System wake transition | 2.49 s | 0.64 s | 1.28 s |
+| VBlank timer | 51 ms | 51 ms | No timeout observed |
+| Bluetooth | H4BC, 1201, service restart | USB, 1205 and 408, scan recovered | Same service, USB re-enumerated, scan recovered |
+
+The public configuration follows the middle column. A 408 version query
+warning also appeared during the latest boot, followed by stack initialization
+25 ms later. Neither 408 nor 1205 recurred during the last wake. The USB device
+still re-enumerated. Peripheral reconnection, battery sleep, long sleep,
+lid wake and a dock connected throughout sleep remain unverified.
+
+- The XHC patch matches the SKL-ULT DSDT with length 163131. It restores the
+  original XPRW call only for XHC, GPE 0x6D. Never broaden it to every device.
+- The IOHID patch follows [Dortania b7a0e07](https://github.com/dortania/OpenCore-Legacy-Patcher/commit/b7a0e07b6eaac29a440c9cf234f3bca3907480c8).
+  It targets one didTerminate sequence in Darwin 25.6.0. The original shutdown
+  panic signature has not recurred in the latest checks. A separate older
+  memory corruption report remains unexplained.
+- Two multitouch devices, two pointing devices, speaker and mic endpoints
+  were present before and after wake. Enumeration alone cannot confirm sound
+  quality, recording or gestures.
+- The [audio change](../patches/SimpleHDA/README.md) and display power setting
+  were tested together. No CAD timeouts were observed on the last wake.
+
+## Power and display timing
+
+During a 20-second AC sample under the niog trial the CPU frequency varied
+from 1.34 to 2.61 GHz. The CPU die was 71–80 °C and estimated package power
+averaged 10.2 W including graphics. Thermal pressure was nominal. Package
+idle residency reported zero. These are workload samples, not idle benchmarks.
+WindowServer accounted for 75–90% of tracked GPU time in three later samples.
+The monitoring app was open. Fan RPM was unavailable. No fan or performance
+policy was changed. The existing [render standby workaround](https://dortania.github.io/OpenCore-Post-Install/universal/sleep.html)
+can affect power use. This machine previously had NVMe link-loss panics.
+
+The niog trial produced 186 backwards CoreVideo output timestamps in 364
+intervals after wake. Actual callbacks had a 16.68 ms median. Core Animation
+showed no backwards timestamps. The trial was rolled back on disk. The next
+normal boot is needed to confirm the effect. Keep the fast panel change.
+
+## Recovery
+
+Use a separate bootable recovery EFI with your own platform identifiers.
+Restore the complete previously working EFI/OC and matching EFI/BOOT as a pair
+if the new combination fails. Preserve Microsoft boot files. The previous
+[main snapshot](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/fc0469e)
+predates the wake and HID changes. See the [branch table](../README.md)
+for different Wi-Fi and OS profiles.
+
+## 中文实测记录
+
+主线为 Tahoe 26.6.2 的维护配置，开机偶发自动重启仍未解决。最近三次引导均成功注入
+23 项驱动，前两次交接后 9 秒、10 秒又回到 OpenCore，第三次进入桌面。
+失败时没有留下可用的内核调用栈。固定和自动 slide 都出现过短间隔重启。
+
+接电手动短睡已成功唤醒，内屏上电约 260 毫秒。最后一次唤醒未见蓝牙 1205、408，
+但开机仍出现过 408。触控和内置音频端点仍在，长睡眠、电池、合盖、扩展坞和外设重连待验证。
+显示试验参数 niog=2 导致 CoreVideo 预测时间异常，已从模板移除。
+公开版保留 OpenCore RELEASE，音频驱动为同源码重新编译，尚未对这套公开文件做整机启动测试。
+使用前替换四项机器标识并保留可启动的恢复介质。不要覆盖 Windows 启动目录。

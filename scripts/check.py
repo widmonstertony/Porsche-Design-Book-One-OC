@@ -1,5 +1,6 @@
 """Check the unpersonalized Book One Tahoe templates before publishing."""
 from pathlib import Path
+import hashlib
 import plistlib
 import subprocess
 import sys
@@ -86,6 +87,35 @@ def check(path):
     require(len(ports) == len({v["port"] for v in ports.values()}) == 15, "USB port count")
     for name, port in ports.items():
         require(port["port"] == port["usb-port-number"] and port["UsbConnector"] == port["usb-port-type"], name)
+    require(ports["HS02"]["UsbConnector"] == 255, "Internal Bluetooth port")
+    require(gpu.get("framebuffer-con0-enable") == bytes.fromhex("01000000")
+            and gpu.get("framebuffer-con0-flags") == bytes.fromhex("98010000")
+            and gpu.get("framebuffer-camellia") == bytes(4), "Panel and display audio")
+    require("-btlfxboardid" in flags and not any(f.startswith(("niog=", "slide=")) for f in flags),
+            "Review Bluetooth, display and slide arguments")
+    require(not {"CPUFriend.kext", "CPUFriendDataProvider.kext"}.intersection(enabled),
+            "Keep native power management")
+    q = cfg["Booter"]["Quirks"]
+    require(q["ProvideCustomSlide"] and not q["ProvideMaxSlide"] and q["ForceExitBootServices"]
+            and q["EnableWriteUnprotector"] and q["SetupVirtualMap"]
+            and not q["RebuildAppleMemoryMap"] and not q["SyncRuntimePermissions"],
+            "Review boot quirks against this firmware")
+    xhc = [x for x in cfg["ACPI"]["Patch"] if x["Enabled"] and b"XPRW" in x["Replace"]
+           and x["TableSignature"] == b"DSDT"]
+    require(len(xhc) == 1 and xhc[0]["Count"] == 1 and xhc[0]["OemTableId"] == b"SKL-ULT\0"
+            and xhc[0]["TableLength"] == 163131 and b"_PRW" in xhc[0]["Find"]
+            and xhc[0]["Find"].replace(b"GPRW", b"XPRW") == xhc[0]["Replace"], "Check XHC wake scope")
+    hid = [x for x in cfg["Kernel"]["Patch"] if x["Enabled"]
+           and x["Identifier"] == "com.apple.iokit.IOHIDFamily"]
+    require(len(hid) == 1 and hid[0]["MinKernel"] == hid[0]["MaxKernel"] == "25.6.0"
+            and "didTerminate" in hid[0]["Base"] and hid[0]["Count"] == 1
+            and len(hid[0]["Find"]) == len(hid[0]["ReplaceMask"]) == hid[0]["Limit"] == 112,
+            "Check IOHID patch scope")
+    binary = (oc / "Kexts/SimpleHDA.kext/Contents/MacOS/SimpleHDA").read_bytes()
+    require(b"BookOneDisplayAudioGuard" in binary and b"/Users/" not in binary
+            and hashlib.sha256(binary).hexdigest() ==
+            "8eb90b45b2b76ceeda84e5b4d5a75034837b17807e51fca56f356a8f778b3544",
+            "Review local audio rebuild")
     if len(sys.argv) == 2:
         subprocess.run([sys.argv[1], str(path)], check=True)
     return cfg
@@ -93,13 +123,8 @@ def check(path):
 
 boot = check(oc / "config.plist")
 auto = check(root / "Profiles/AutoSlide.plist")
-args = boot["NVRAM"]["Add"][guid]
-flags = args["boot-args"].split()
-require([f for f in flags if f.startswith("slide=")] == ["slide=5"]
-        and boot["Booter"]["Quirks"]["ProvideCustomSlide"],
-        "Review slide settings")
-flags.remove("slide=5")
-args["boot-args"] = " ".join(flags)
+require(boot["Misc"]["Debug"]["AppleDebug"] and boot["Misc"]["Debug"]["Target"] == 65,
+        "Default should retain boot logs")
 boot["Misc"]["Debug"].update(AppleDebug=False, Target=3)
 require(boot == auto, "Unexpected changes between profiles")
 print("Both Tahoe templates passed the file and configuration checks.")

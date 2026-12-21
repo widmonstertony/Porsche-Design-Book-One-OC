@@ -1,0 +1,43 @@
+{
+  "architecture": "x86_64",
+  "backend_images": 8,
+  "binary_sha256": "8eb90b45b2b76ceeda84e5b4d5a75034837b17807e51fca56f356a8f778b3544",
+  "codec_profiles": 110,
+  "configuration": "Release",
+  "direct_pin_entries": 662,
+  "hardware_audio_verified": false,
+  "patch_profile": {
+    "dynamic-controller-id": 2,
+    "matched": 445,
+    "not-in-payload": 275,
+    "other-payload-version": 272
+  },
+  "pin_configurations": 663,
+  "resource_files": 1306,
+  "resource_mappings": 1406,
+  "source_revisions": {
+    "AppleALC": {
+      "commit": "ff01db21749271916d44605503499ceaa61d94b2",
+      "url": "https://github.com/acidanthera/AppleALC"
+    },
+    "Lilu": {
+      "commit": "dc01cb583295ceded4f42a6310a15e3abac1c025",
+      "tag": "1.7.1",
+      "url": "https://github.com/acidanthera/Lilu"
+    },
+    "MacKernelSDK": {
+      "commit": "3f750085caa17ec3a7880f11c11bf4f48cd6a164",
+      "url": "https://github.com/acidanthera/MacKernelSDK"
+    },
+    "VoodooHDA": {
+      "commit": "d9e642d033812f2200050d5a67a940e3285bd415",
+      "url": "https://github.com/CloverHackyColor/VoodooHDA"
+    },
+    "xnu": {
+      "commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+      "tag": "xnu-12377.121.6",
+      "url": "https://github.com/apple-oss-distributions/xnu"
+    }
+  },
+  "version": "1.0.3"
+}

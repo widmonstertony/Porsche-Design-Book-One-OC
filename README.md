@@ -9,16 +9,22 @@ a soldered Intel 600p (PSF121C). Tested on Tahoe 26.6.2 (25G83) with MacBookPro1
 | [tahoe-itlwm](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/tahoe-itlwm) | itlwm 2.3.0 + HeliPort | Tahoe recovery baseline, reached the desktop |
 | [ventura](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/ventura) | itlwm + HeliPort | Historical Ventura 13.0 snapshot |
 
+**Intermittent boot failure remains open.** Two early resets preceded the
+last successful desktop session. Short manual sleep and wake worked on AC.
+See the [test results and recovery notes](docs/Tahoe-25G83.md) and
+[中文实测记录](docs/Tahoe-25G83.md#中文实测记录) before updating.
+
 ## Before booting
 
 Public profiles use placeholders. Supply your own MLB, ROM, SystemSerialNumber
 and SystemUUID under PlatformInfo → Generic. Keep a bootable copy of the original
 EFI with your private identifiers. Preserve the Microsoft boot folder on dual-boot systems.
 
-This snapshot matches the active boot settings and enabled driver binaries on the
-tested Book One. The public profiles omit a disabled AppleALC-Tahoe entry. Keep
-the versioned bundle names selected in config.plist. Older files are present for
-rollback. Do not enable two versions of a driver when refreshing the snapshot.
+The settings follow the Book One configuration after rolling back the
+`niog=2` experiment. This repository keeps OpenCore 1.0.7 RELEASE. Diagnostic
+boots used DEBUG. The public SimpleHDA build uses the same patched source
+in a clean build directory. This exact public combination has passed offline
+checks and has yet to boot on hardware. Keep versioned bundle names intact.
 
 ## Internal audio on Tahoe
 
@@ -29,6 +35,10 @@ after Lilu 1.7.2, with `-shdavd` and `layout-id` 71 (data `47000000`) at
 `PciRoot(0x0)/Pci(0x1F,0x3)`. SimpleHDA is limited to Darwin 25 and the
 separate AppleALC entry ends at Darwin 24. No extra HAL package was used.
 
+- The [Book One audio patch](patches/SimpleHDA/README.md) limits polling
+  of the Intel display codec when the external display paths are idle.
+  Test HDMI audio after reconnecting a dock. The internal speaker and microphone
+  were tested before the rebuild. Both endpoints survived the last two wakes.
 - Keep `-shdavd` to select the embedded generic backend. The native path
   previously panicked in DspFuncLib during AppleHDA input initialization.
 - Layout 16 caused an input/output pin conflict on this machine. With layout
@@ -45,11 +55,11 @@ WhateverGreen 1.7.1, `disable-telemetry-load` and a framebuffer 0 limit for
 `force-online`. It omits `rps-control`. VirtualSMC, SMCProcessor and
 SMCBatteryManager are all 1.3.8.
 
-The latest restart reached the desktop on one recorded OpenCore attempt.
-There was a brief shutdown stall sample, with no unexpected shutdown reported
-on the next boot. No new GPU reset, NVMe link loss or kernel panic was seen
-during the check. Repeated cold boots, shutdown, sleep/wake, extended GPU
-load and Thunderbolt dock display modes still need testing.
+The panel reported 260–261 ms for power-on after setting
+`framebuffer-camellia` to zero. The short VBlank warning may recur.
+Connector 0 flags `98010000` retain display audio power. A separate
+`niog=2` test eliminated the warning but introduced repeated CoreVideo
+timestamp reversals, so both templates omit it.
 
 ## Native Wi-Fi on main
 
@@ -73,14 +83,19 @@ Upstream [source at ff82f3e](https://github.com/Ersiter/Eric-AirportItlwm/tree/f
 
 ## Boot and power
 
-- The default keeps the tested `slide=5`, verbose output
-  and file logging for comparison. A fixed slide reduces address randomization.
-  The picker waits for manual selection. Select macOS and press Return.
-- `Profiles/AutoSlide.plist` is a separate, untested follow-up. It removes the
-  fixed slide with ProvideCustomSlide enabled and turns off AppleDebug and file
-  logging. Test it separately with your own identifiers.
+- Both templates let OpenCore choose an available slide. The default keeps
+  verbose boot and file logging. The picker waits for manual selection.
+  `Profiles/AutoSlide.plist` now differs only by disabling AppleDebug and file
+  logging. This alternative has only been checked offline.
+- The tested firmware reports no MAT. The template disables
+  `SyncRuntimePermissions` and keeps the ExitBootServices retry enabled.
+  [Early resets](docs/Tahoe-25G83.md#startup) have occurred with and without it.
+- Native XCPM is active with CPUFriend and its provider disabled. No power
+  limit or automatic sleep timer is installed by this repository.
+- XHC wake is scoped to the QP114 DSDT. The IOHID termination workaround
+  targets Darwin 25.6.0 only. Review both before changing firmware or OS.
 - The AC 8260 uses IntelBluetoothFirmware 2.5.0 and BlueToolFixup 2.7.2.
-  IntelBTPatcher stays disabled after an earlier panic. The XHC map exposes
+  `-btlfxboardid` is enabled. IntelBTPatcher stays disabled after an earlier panic. The XHC map exposes
   15 ports with Tahoe port properties.
 - The 600p retains NVMeFix and zero ps-max-latency-us. The experimental
   shutdown SSDT, paired _PTS rename and FadtEnableReset stay off.
