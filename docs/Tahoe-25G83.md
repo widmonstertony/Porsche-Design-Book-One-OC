@@ -130,3 +130,24 @@ for different Wi-Fi and OS profiles.
 照片分析期间有反复的 Metal 编译失败，未关闭照片分析或限制性能。安装残留清理仅在本机进行。
 公开版保留 OpenCore RELEASE，音频驱动为同源码重新编译，尚未对这套公开文件做整机启动测试。
 使用前替换四项机器标识并保留可启动的恢复介质。不要覆盖 Windows 启动目录。
+
+### 补充复测 / Follow-up checks
+
+本轮 16 份 DEBUG 日志中有 4 份出现短间隔重试。最后一对日志在低 4 GB
+的可用页数、可用 slide 范围、驱动注入数和 HID 替换次数上相同。两次均没有留下
+能解释快速复位的内核调用栈。保留地址随机化，不改内存映射策略。
+
+屏幕关闭约 31 分钟期间，照片分析产生 40,516 条 Metal 编译失败记录。让系统重新生成
+该服务的两组缓存后仍有失败。保留照片分析功能，本仓库不安装任何缓存清理脚本。
+
+Four of 16 DEBUG records preceded short retries. The latest pair had
+identical free-page counts below 4 GB, available slides, injection counts
+and IOHID replacement counts. No panic trace explained the reset.
+Automatic slide selection and memory mapping settings remain unchanged.
+
+During roughly 31 minutes with the screen off, the log recorded 40,516
+Metal compilation failures for mediaanalysisd. The errors recurred after
+the service regenerated its two active Metal caches. With a visible app,
+short samples showed median CPU core power of 2.63 W while analysis and
+compilation were quiet and 5.38 W while busy. These samples cannot establish
+a fan speed or a causal effect of the cache change.
