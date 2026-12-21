@@ -9,8 +9,10 @@ a soldered Intel 600p (PSF121C). Tested on Tahoe 26.6.2 (25G83) with MacBookPro1
 | [tahoe-itlwm](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/tahoe-itlwm) | itlwm 2.3.0 + HeliPort | Tahoe recovery baseline, reached the desktop |
 | [ventura](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/ventura) | itlwm + HeliPort | Historical Ventura 13.0 snapshot |
 
-**Intermittent boot failure remains open.** Two early resets preceded the
-last successful desktop session. Short manual sleep and wake worked on AC.
+**Intermittent boot failure remains open.** The latest logs show one restart
+9 seconds after handoff, followed by a successful boot. Desktop display timing
+recovered after removing `niog=2`. Login still showed occasional stalls.
+Short manual sleep and wake worked on AC with an earlier configuration.
 See the [test results and recovery notes](docs/Tahoe-25G83.md) and
 [中文实测记录](docs/Tahoe-25G83.md#中文实测记录) before updating.
 
@@ -20,8 +22,9 @@ Public profiles use placeholders. Supply your own MLB, ROM, SystemSerialNumber
 and SystemUUID under PlatformInfo → Generic. Keep a bootable copy of the original
 EFI with your private identifiers. Preserve the Microsoft boot folder on dual-boot systems.
 
-The settings follow the Book One configuration after rolling back the
-`niog=2` experiment. This repository keeps OpenCore 1.0.7 RELEASE. Diagnostic
+Both profiles disable NoTouchID and CtlnaAHCIPort. The tested laptop
+uses NVMe storage and has no detected SATA AHCI controller. The bundles
+remain available for rollback. This repository keeps OpenCore 1.0.7 RELEASE. Diagnostic
 boots used DEBUG. The public SimpleHDA build uses the same patched source
 in a clean build directory. This exact public combination has passed offline
 checks and has yet to boot on hardware. Keep versioned bundle names intact.
@@ -90,8 +93,11 @@ Upstream [source at ff82f3e](https://github.com/Ersiter/Eric-AirportItlwm/tree/f
 - The tested firmware reports no MAT. The template disables
   `SyncRuntimePermissions` and keeps the ExitBootServices retry enabled.
   [Early resets](docs/Tahoe-25G83.md#startup) have occurred with and without it.
-- Native XCPM is active with CPUFriend and its provider disabled. No power
-  limit or automatic sleep timer is installed by this repository.
+- Native XCPM is active with CPUFriend and its provider disabled. Keep
+  `forceRenderStandby=0` on this unit given its history of NVMe link loss.
+  [Power samples](docs/Tahoe-25G83.md#power-and-display-timing) still show
+  elevated draw with an active desktop. Fan speed was unavailable.
+  No power limit or automatic sleep timer is installed by this repository.
 - XHC wake is scoped to the QP114 DSDT. The IOHID termination workaround
   targets Darwin 25.6.0 only. Review both before changing firmware or OS.
 - The AC 8260 uses IntelBluetoothFirmware 2.5.0 and BlueToolFixup 2.7.2.

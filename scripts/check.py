@@ -53,6 +53,11 @@ def check(path):
                     "AC 8260 PCI ID missing")
             require((item["MinKernel"], item["MaxKernel"]) == ("25.0.0", "25.99.99"), "Darwin range")
     require("AirportItlwm.kext" in enabled and "itlwm.kext" not in enabled, "Expected native Wi-Fi only")
+    for name in ("NoTouchID.kext", "CtlnaAHCIPort.kext"):
+        entries = [k for k in cfg["Kernel"]["Add"] if k["BundlePath"] == name]
+        require(len(entries) == 1 and entries[0]["Enabled"] is False
+                and (oc / "Kexts" / name / entries[0]["PlistPath"]).is_file(),
+                "Keep one disabled entry and its bundle for rollback: " + name)
     require({"BlueToolFixup.kext", "IntelBluetoothFirmware.kext", "USBPorts-MacBookPro.kext",
              "NVMeFix.kext"} <= enabled.keys() and "IntelBTPatcher.kext" not in enabled, "Driver regression")
     expected = {"SimpleHDA": "1.0.3", "Lilu": "1.7.2", "WhateverGreen-1.7.1": "1.7.1",
@@ -74,6 +79,8 @@ def check(path):
     props = cfg["DeviceProperties"]["Add"]
     audio = props["PciRoot(0x0)/Pci(0x1F,0x3)"]
     flags = cfg["NVRAM"]["Add"][guid]["boot-args"].split()
+    require([arg for arg in flags if arg.startswith("forceRenderStandby=")] == ["forceRenderStandby=0"],
+            "Review the render standby workaround before changing it")
     require(flags.count("-shdavd") == 1 and "-shdaoff" not in flags
             and not any(f.startswith(("alcid=", "shdaid=")) for f in flags)
             and "alc-layout-id" not in audio and audio.get("layout-id") == (71).to_bytes(4, "little"),

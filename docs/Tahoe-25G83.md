@@ -2,25 +2,29 @@
 
 ## Startup
 
-The last restart completed userspace teardown in 7.175 seconds. The first
-OpenCore log began about six seconds later. All three attempts reached
-`EXITBS:START`, with the same 23 successful injections, one IOHID replacement
-and successful XCPM CFG-lock patching. The firmware reported CFG Lock 1,
-MAT 0 and usable slides 0–15.
+The latest restart completed userspace teardown in 7.155 seconds. The first
+OpenCore log began about seven seconds later. Both captured attempts reached
+`EXITBS:START` with 21 successful injections. The previous configuration
+injected 23. Both profiles now disable NoTouchID and CtlnaAHCIPort. Neither
+change eliminated early resets. The firmware reported MAT 0 and usable
+slides 0–15.
 
-| Attempt | Slide | Next evidence |
+| Configuration | Slide | Next evidence |
 | --- | --- | --- |
-| First | 9 | New OpenCore log 9 seconds after handoff began |
-| Second | 7 | New OpenCore log 10 seconds after handoff began |
-| Third | 2 | Kernel log about 4 seconds later, then desktop |
+| Previous | 9 | New OpenCore log 9 seconds after handoff began |
+| Previous | 7 | New OpenCore log 10 seconds after handoff began |
+| Previous | 2 | Kernel log about 4 seconds later, then desktop |
+| Current | 2 | New OpenCore log 9 seconds after handoff began |
+| Current | 10 | Kernel log about 3 seconds later, then desktop |
 
-Ten of 36 distinct logs had a 9–10 second interval to the next start, eight
-before the display timing experiment. This is a proxy for retries. The gap
+Of 54 distinct logs, 49 recorded both handoff and slide. Sixteen showed a
+9–11 second interval to the next start across several configurations.
+This is a proxy for retries. The gap
 includes firmware POST and cannot distinguish manual from automatic resets.
-Slide 3 appears in both successful and interrupted attempts. Earlier fixed
-slide 5 also had short retries. No single value establishes a safe cutoff.
+Slides 2 and 3 appear in both successful and interrupted attempts. Earlier
+fixed slide 5 also had short retries. Keep address randomization enabled.
 
-The first two attempts left no usable panic or kernel trace. On the successful
+The interrupted attempts left no usable panic or kernel trace. On the earlier successful
 attempt, NVMe initialization completed after two assertions. The first observed
 SimpleHDA and KBL framebuffer probes occurred about 24 seconds after handoff.
 The earlier resets predate those stages on the successful timeline. Logs from a
@@ -49,8 +53,9 @@ details. Keep raw logs, private EFI files and panic reports off public Git.
 | VBlank timer | 51 ms | 51 ms | No timeout observed |
 | Bluetooth | H4BC, 1201, service restart | USB, 1205 and 408, scan recovered | Same service, USB re-enumerated, scan recovered |
 
-The public configuration follows the middle column. A 408 version query
-warning also appeared during the latest boot, followed by stack initialization
+The public configuration follows the middle column for panel and Bluetooth
+settings. Sleep has yet to be retested after disabling the two kexts.
+A 408 version query warning also appeared during the earlier boot, followed by stack initialization
 25 ms later. Neither 408 nor 1205 recurred during the last wake. The USB device
 still re-enumerated. Peripheral reconnection, battery sleep, long sleep,
 lid wake and a dock connected throughout sleep remain unverified.
@@ -80,26 +85,48 @@ can affect power use. This machine previously had NVMe link-loss panics.
 
 The niog trial produced 186 backwards CoreVideo output timestamps in 364
 intervals after wake. Actual callbacks had a 16.68 ms median. Core Animation
-showed no backwards timestamps. The trial was rolled back on disk. The next
-normal boot is needed to confirm the effect. Keep the fast panel change.
+showed no backwards timestamps. The next boot confirmed that `niog=2` was
+absent. Login still recorded a 51 ms VBlank timeout. Under load, 175 of
+316 callback intervals lasted at least 50 ms even though timestamps stayed
+monotonic. Two later desktop runs covered 725 intervals with no reversals
+or intervals of 50 ms or more. Median callbacks were 16.66 and 16.67 ms.
+
+| Estimated package power on AC | Previous | Current |
+| --- | ---: | ---: |
+| Static view covering the desktop | 3.52 W | 2.83 W |
+| App window visible | 10.70 W | 10.64 W |
+
+These short medians exclude the first three readings. Workloads varied.
+The visible desktop still drew about 10 W. A separate CPU report attributed
+90 CPU seconds over 138 seconds to a Metal compiler working for
+`mediaanalysisd`. Compilation failures recurred while three standalone
+Metal compute tests passed. Photos analysis remains enabled. The cause of
+the failures and their effect on fan speed remain open.
+
+The installer also repeatedly scanned 13 stale directories after login.
+Local cleanup is separate from the EFI. The next login will show whether
+the repeated scan stops. This cannot explain a reset before login.
 
 ## Recovery
 
 Use a separate bootable recovery EFI with your own platform identifiers.
 Restore the complete previously working EFI/OC and matching EFI/BOOT as a pair
 if the new combination fails. Preserve Microsoft boot files. The previous
-[main snapshot](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/fc0469e)
-predates the wake and HID changes. See the [branch table](../README.md)
+[main snapshot](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/9f1f83fe65c6ce42b1a4eb378e1892c8d7b53823)
+keeps NoTouchID and CtlnaAHCIPort enabled. See the [branch table](../README.md)
 for different Wi-Fi and OS profiles.
 
 ## 中文实测记录
 
-主线为 Tahoe 26.6.2 的维护配置，开机偶发自动重启仍未解决。最近三次引导均成功注入
-23 项驱动，前两次交接后 9 秒、10 秒又回到 OpenCore，第三次进入桌面。
-失败时没有留下可用的内核调用栈。固定和自动 slide 都出现过短间隔重启。
+主线维护 Tahoe 26.6.2。两份配置均停用 NoTouchID 和 CtlnaAHCIPort，保留文件以便回退。
+本轮采集到两次引导，各注入 21 项。第一次交接后 9 秒又回到 OpenCore，第二次进入桌面。
+失败时没有留下可用的内核调用栈。slide=2 既有成功也有失败记录，继续保留地址随机化。
 
 接电手动短睡已成功唤醒，内屏上电约 260 毫秒。最后一次唤醒未见蓝牙 1205、408，
 但开机仍出现过 408。触控和内置音频端点仍在，长睡眠、电池、合盖、扩展坞和外设重连待验证。
-显示试验参数 niog=2 导致 CoreVideo 预测时间异常，已从模板移除。
+本次确认 niog=2 已移除。稳定桌面的 725 个间隔没有时间倒退或超过 50 毫秒的停顿。
+登录时仍有同步超时，高负载时仍会卡顿。本轮尚未复测睡眠唤醒。
+静态遮挡时封装功耗约 2.83 W，窗口可见时约 10.64 W，风扇转速无法读取。
+照片分析期间有反复的 Metal 编译失败，未关闭照片分析或限制性能。安装残留清理仅在本机进行。
 公开版保留 OpenCore RELEASE，音频驱动为同源码重新编译，尚未对这套公开文件做整机启动测试。
 使用前替换四项机器标识并保留可启动的恢复介质。不要覆盖 Windows 启动目录。
