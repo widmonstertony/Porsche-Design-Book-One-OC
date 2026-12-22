@@ -1,11 +1,11 @@
 # Porsche Design Book One · macOS Tahoe
 
-[中文说明](#zh) · [English guide](#en) · [Test history / 实测记录](docs/Tahoe-25G83.md)
+[中文说明](#zh) · [English guide](#en) · [26.7.4 实测 / Tests](docs/Tahoe-25G429.md) · [26.6.2](docs/Tahoe-25G83.md)
 
 <a id="zh"></a>
 ## 中文说明
 
-这套 OpenCore 1.0.7 配置用于 Porsche Design Book One。实测机器搭载 i7-7500U、HD 620、16 GB 内存、Intel AC 8260 和焊接的 Intel 600p，固件 PSF121C。当前实测系统为 **Tahoe 26.6.2（25G83）**，机型为 MacBookPro16,2。
+这套 OpenCore 1.0.7 配置用于 Porsche Design Book One。实测机器搭载 i7-7500U、HD 620、16 GB 内存、Intel AC 8260 和焊接的 Intel 600p，固件 PSF121C。当前实测系统为 **Tahoe 26.7.4（25G429）**，机型为 MacBookPro16,2。
 
 **开机偶发重启仍未解决。** 请先准备可单独启动的恢复介质。主线采用 RELEASE 版 OpenCore，诊断机使用 DEBUG 版。仓库的音频驱动由同一份补丁源码重新编译，公开组合已通过离线检查，尚未整套上机验证。
 
@@ -26,11 +26,12 @@
 
 | 项目 | 实测情况和排查方法 |
 | --- | --- |
+| 双电池 | [QP114 双电池识别和回退](docs/Tahoe-25G429.md#zh)。接电时 BAT1、BAT2 均已识别，菜单栏合计、续航和离电切换待测。 |
 | 显示与亮度 | 内屏 3200 × 1800，Metal 3 和亮度调节可用。移除 `niog=2` 后，稳定桌面两次共 725 个回调间隔没有时间倒退或达到 50 ms 的卡顿。登录高负载仍会超时。 |
 | 音频 | Realtek ALC255 采用 SimpleHDA 1.0.3、布局 71 和 `-shdavd`。此前原生后端在 DspFuncLib 崩溃。无声时先核对默认输出和麦克风，保留该参数。耳机切换及扩展坞音频仍待确认。 |
 | 触控、睡眠与蓝牙 | 短时接电睡眠曾能唤醒，唤醒后枚举到两个多点触控设备，蓝牙恢复扫描。长睡眠、电池、合盖、外设重连和新配置唤醒尚未完整验证。 |
 | 雷电和外屏 | Razer 雷电 4 扩展坞曾分别识别显示器和键鼠。原生分辨率、刷新率、热插拔及唤醒后同时可用仍待验证。 |
-| 开机与关机 | 最新一轮能确认一次交接后约 9 秒重新引导。失败与成功都出现过 slide=2。末行 EXITBS:START 不能定位故障。已有 HID 关机补丁，未解决所有启动问题。 |
+| 开机与关机 | 旧记录中曾在交接后约 9 秒重新引导。失败与成功都出现过 slide=2。末行 EXITBS:START 不能定位故障。已有 HID 关机补丁，未解决所有启动问题。 |
 | 风扇和功耗 | 已启用原生 XCPM。窗口可见时约 10.5 W，静态遮挡时曾降至 2.83 W。熄屏期间也出现照片分析反复编译失败。无法读取风扇转速。保留睿频和 NVMe 保护。 |
 
 ### AirDrop、接力和通用剪贴板
@@ -41,7 +42,7 @@
 
 ### 升级与自检
 
-本机收到 [Tahoe 26.7.4（25G429）](https://support.apple.com/en-us/150144) 更新。对应 [Intel 内核清单](https://github.com/dortania/KdkSupportPkg/releases/tag/25G429) 标为 Darwin 25.6.0，仍在 HID 补丁的版本范围内。目标系统的 IOHIDFamily 字节和实际启动尚未验证。请分开验证系统更新与无线实验，避免混淆问题来源。
+本机已启动 Tahoe 26.7.4（25G429），IOHIDFamily 的目标字节匹配，启动日志确认替换一次。诊断机使用实验无线驱动，因开机异常移除了 `-itlawdl`。主线继续使用 Fix31。照片分析仍会触发 Metal 编译错误和高温，详见[实测与限制](docs/Tahoe-25G429.md#zh)。
 
 ```sh
 python3 scripts/check.py /path/to/ocvalidate
@@ -58,7 +59,7 @@ python3 scripts/boot_history.py /path/to/saved/logs
 ## English guide
 
 OpenCore 1.0.7 for the Book One with a Core i7-7500U, 16 GB RAM, HD 620, Wireless-AC 8260 and
-a soldered Intel 600p (PSF121C). Tested on Tahoe 26.6.2 (25G83) with MacBookPro16,2.
+a soldered Intel 600p (PSF121C). Diagnostic machine tested on Tahoe 26.7.4 (25G429) with MacBookPro16,2.
 
 | Branch | Wi-Fi | Status |
 | --- | --- | --- |
@@ -66,7 +67,7 @@ a soldered Intel 600p (PSF121C). Tested on Tahoe 26.6.2 (25G83) with MacBookPro1
 | [tahoe-itlwm](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/tahoe-itlwm) | itlwm 2.3.0 + HeliPort | Tahoe recovery baseline, reached the desktop |
 | [ventura](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/ventura) | itlwm + HeliPort | Historical Ventura 13.0 snapshot |
 
-**Intermittent boot failure remains open.** The latest logs show one restart
+**Intermittent boot failure remains open.** Earlier logs show one restart
 9 seconds after handoff, followed by a successful boot. Desktop display timing
 recovered after removing `niog=2`. Login still showed occasional stalls.
 Short manual sleep and wake worked on AC with an earlier configuration.
@@ -113,7 +114,9 @@ separate AppleALC entry ends at Darwin 24. No extra HAL package was used.
 The internal panel ran at 3200 × 1800 with Metal 3. The tested setup uses
 WhateverGreen 1.7.1, `disable-telemetry-load` and a framebuffer 0 limit for
 `force-online`. It omits `rps-control`. VirtualSMC, SMCProcessor and
-SMCBatteryManager are all 1.3.8.
+SMCBatteryManager are based on 1.3.8. The QP114 battery plugin includes a polling fix.
+[Both battery slots were detected on AC](docs/Tahoe-25G429.md#en). Combined menu-bar reporting,
+battery runtime and unplugging still need testing.
 
 The panel reported 260–261 ms for power-on after setting
 `framebuffer-camellia` to zero. The short VBlank warning may recur.
@@ -172,12 +175,11 @@ on this machine. The experimental binaries are excluded from the main EFI.
 
 ### Update planning and recovery
 
-Software Update offered [Tahoe 26.7.4](https://support.apple.com/en-us/150144)
-(build 25G429). Its [Intel kernel manifest](https://github.com/dortania/KdkSupportPkg/releases/tag/25G429)
-reports Darwin 25.6.0. That still falls within the IOHID patch filter.
-Verify the actual Intel kernel collection before relying on the patch.
-Version matching alone cannot establish compatibility. The newer build
-has not been boot-tested here. Keep the OS update separate from AWDL testing.
+Tahoe 26.7.4 (25G429) reached the desktop. The Intel kernel collection matched
+the IOHIDFamily patch and OpenCore reported one replacement. The diagnostic
+machine used experimental wireless drivers with `-itlawdl` removed after boot
+trouble. Main keeps Fix31. See the [25G429 notes](docs/Tahoe-25G429.md#en)
+for the unresolved Metal compilation and thermal issues.
 
 The Razer Thunderbolt 4 dock has driven a display and USB input devices in
 prior tests. Confirm resolution, refresh rate, hot-plug and simultaneous
@@ -220,7 +222,7 @@ the profile differences. Boot testing is separate.
 - `python3 scripts/check_hid.py` compares the tested 112-byte masked pattern
   at the IOHIDFamily symbol with the current Intel BootKernelExtensions.kc.
   Supply a different collection path as the first argument for offline checks.
-  A match on 25G83 was confirmed. Check the replacement count in the boot log too.
+  Matches were confirmed on 25G83 and 25G429. Check the replacement count in the boot log too.
 - `python3 scripts/boot_history.py /path/to/saved/logs` prints a table of
   handoff times, slides and intervals between attempts without rebooting.
   A short interval is a reason to investigate, not a diagnosis.

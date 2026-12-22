@@ -78,6 +78,14 @@
 				<key>Path</key>
 				<string>SSDT-FixShutdown-USB.aml</string>
 			</dict>
+			<dict>
+				<key>Path</key>
+				<string>SSDT-B2ST.aml</string>
+				<key>Enabled</key>
+				<true/>
+				<key>Comment</key>
+				<string>Book One QP114: retain BAT2 slot for macOS, native presence bit</string>
+			</dict>
 		</array>
 		<key>Delete</key>
 		<array/>
@@ -119,6 +127,7 @@
 				<integer>0</integer>
 				<key>TableSignature</key>
 				<data>
+				RFNEVA==
 				</data>
 			</dict>
 			<dict>
@@ -233,6 +242,7 @@
 				<integer>0</integer>
 				<key>TableSignature</key>
 				<data>
+				RFNEVA==
 				</data>
 			</dict>
 			<dict>
@@ -301,6 +311,48 @@
 				<key>Replace</key>
 				<data>
 				FA9fUFJXAKRYUFJXCm0KAxQMX0RTVwNwaFBNRUU=
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+				<key>TableLength</key>
+				<integer>163131</integer>
+				<key>TableSignature</key>
+				<data>
+				RFNEVA==
+				</data>
+			</dict>
+			<dict>
+				<key>Base</key>
+				<string></string>
+				<key>BaseSkip</key>
+				<integer>0</integer>
+				<key>Comment</key>
+				<string>Book One QP114: BAT2 _STA to X2ST, exact B2BS method</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				FC1fU1RBAKAiRUNPS6AYXl4vBFBDSTBMUENCRUMwX0Iy
+				QlOkCh+hA6QAoQOkAA==
+				</data>
+				<key>Limit</key>
+				<integer>0</integer>
+				<key>Mask</key>
+				<data>
+				</data>
+				<key>OemTableId</key>
+				<data>
+				U0tMLVVMVAA=
+				</data>
+				<key>Replace</key>
+				<data>
+				FC1YMlNUAKAiRUNPS6AYXl4vBFBDSTBMUENCRUMwX0Iy
+				QlOkCh+hA6QAoQOkAA==
 				</data>
 				<key>ReplaceMask</key>
 				<data>
@@ -655,11 +707,11 @@
 			</dict>
 			<dict>
 				<key>Arch</key>
-				<string>Any</string>
+				<string>x86_64</string>
 				<key>BundlePath</key>
-				<string>SMCBatteryManager-1.3.8.kext</string>
+				<string>SMCBatteryManager-QP114.kext</string>
 				<key>Comment</key>
-				<string></string>
+				<string>Book One QP114 1.3.8 - poll each present battery</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>

@@ -1,0 +1,13 @@
+--- a/Sensors/SMCBatteryManager/BatteryManager.cpp
++++ b/Sensors/SMCBatteryManager/BatteryManager.cpp
+@@ -70,7 +70,9 @@
+ 		for (uint32_t i = 0; i < batteriesCount; i++) {
+ 			if (batteriesConnection[i]) {
+ 				auto poll = atomic_load_explicit(&quickPoll, memory_order_acquire);
+-				batteriesAreFull = batteriesAreFull && batteries[i].updateRealTimeStatus(poll > 0);
++				// Always refresh each present pack, even when an earlier one is not full.
++				const bool full = batteries[i].updateRealTimeStatus(poll > 0);
++				batteriesAreFull = batteriesAreFull && full;
+ 			}
+ 			if (!adapterCount && !externalPowerConnected)
+ 				externalPowerConnected |= calculatedACAdapterConnection[i];

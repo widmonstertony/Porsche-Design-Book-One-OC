@@ -62,13 +62,39 @@ def check(path):
              "NVMeFix.kext"} <= enabled.keys() and "IntelBTPatcher.kext" not in enabled, "Driver regression")
     expected = {"SimpleHDA": "1.0.3", "Lilu": "1.7.2", "WhateverGreen-1.7.1": "1.7.1",
                 "VirtualSMC-1.3.8": "1.3.8", "SMCProcessor-1.3.8": "1.3.8",
-                "SMCBatteryManager-1.3.8": "1.3.8"}
+                "SMCBatteryManager-QP114": "1.3.8"}
     for stem, version in expected.items():
         name = stem + ".kext"
         require(name in enabled, "Missing " + name)
         info = read(oc / "Kexts" / name / enabled[name]["PlistPath"])
         require(info["CFBundleVersion"] == version, "Review version of " + name)
     order = list(enabled)
+    battery = "SMCBatteryManager-QP114.kext"
+    require(order.index("VirtualSMC-1.3.8.kext") < order.index(battery)
+            and enabled[battery]["Arch"] == "x86_64", "QP114 battery load order")
+    plugin = (oc / "Kexts" / battery / enabled[battery]["ExecutablePath"]).read_bytes()
+    require(b"/Users/" not in plugin and hashlib.sha256(plugin).hexdigest() ==
+            "cbb230762eb7be777018c33d65a17b27e510474adcfefc69efbac220ad0385db",
+            "Review the stripped battery plugin")
+    table = "SSDT-B2ST.aml"
+    require([x["Path"] for x in cfg["ACPI"]["Add"] if x["Enabled"]].count(table) == 1,
+            "Missing or duplicate BAT2 table")
+    aml = (oc / "ACPI" / table).read_bytes()
+    require(sum(aml) % 256 == 0 and hashlib.sha256(aml).hexdigest() ==
+            "97f7139a8d41b14a2b31aee96cc27d32e0fe64052d33257d1591c657b0377685", "Check SSDT-B2ST")
+    patches = [x for x in cfg["ACPI"]["Patch"] if x["Enabled"]]
+    renamed = [x for x in patches if b"X2ST" in x["Replace"]]
+    method = bytes.fromhex("142d5f53544100a02245434f4ba0185e5e2f04504349304c5043424543305f42324253a40a1fa103a400a103a400")
+    require(len(renamed) == 1 and renamed[0]["Find"] == method
+            and renamed[0]["Replace"] == method.replace(b"_STA", b"X2ST")
+            and renamed[0]["Count"] == 1 and renamed[0]["TableSignature"] == b"DSDT"
+            and renamed[0]["TableLength"] == 163131 and renamed[0]["OemTableId"] == b"SKL-ULT\0"
+            and not any(renamed[0][i] for i in ("Mask", "ReplaceMask", "Base", "Skip", "Limit")),
+            "Check the exact QP114 BAT2 rename")
+    for pattern in (b"_CRS", b"GPRW\x02"):
+        pair = [x for x in patches if x["Find"] == pattern]
+        require(len(pair) == 1 and pair[0]["TableSignature"] == b"DSDT"
+                and pair[0]["Count"] == 1 and (pattern != b"GPRW\x02" or pair[0]["Replace"] == b"XPRW\x02"), "Check DSDT scope")
     hda = enabled["SimpleHDA.kext"]
     require(order.index("Lilu.kext") < order.index("SimpleHDA.kext")
             and (hda["MinKernel"], hda["MaxKernel"]) == ("25.0.0", "25.99.99"),
@@ -107,7 +133,7 @@ def check(path):
             and q["EnableWriteUnprotector"] and q["SetupVirtualMap"]
             and not q["RebuildAppleMemoryMap"] and not q["SyncRuntimePermissions"],
             "Review boot quirks against this firmware")
-    xhc = [x for x in cfg["ACPI"]["Patch"] if x["Enabled"] and b"XPRW" in x["Replace"]
+    xhc = [x for x in cfg["ACPI"]["Patch"] if x["Enabled"] and b"XPRW" in x["Replace"] and b"_PRW" in x["Find"]
            and x["TableSignature"] == b"DSDT"]
     require(len(xhc) == 1 and xhc[0]["Count"] == 1 and xhc[0]["OemTableId"] == b"SKL-ULT\0"
             and xhc[0]["TableLength"] == 163131 and b"_PRW" in xhc[0]["Find"]
