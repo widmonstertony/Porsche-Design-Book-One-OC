@@ -2,12 +2,22 @@
 
 [中文说明](#zh) · [English guide](#en) · [26.7.4 实测 / Tests](docs/Tahoe-25G429.md) · [26.6.2](docs/Tahoe-25G83.md)
 
+![Book One · OpenCanopy background / 启动菜单背景](docs/BookOne.png)
+
 <a id="zh"></a>
 ## 中文说明
 
 这套 OpenCore 1.0.7 配置用于 Porsche Design Book One。实测机器搭载 i7-7500U、HD 620、16 GB 内存、Intel AC 8260 和焊接的 Intel 600p，固件 PSF121C。当前实测系统为 **Tahoe 26.7.4（25G429）**，机型为 MacBookPro16,2。
 
 **开机偶发重启仍未解决。** 请先准备可单独启动的恢复介质。主线采用 RELEASE 版 OpenCore，诊断机使用 DEBUG 版。仓库的音频驱动由同一份补丁源码重新编译，公开组合已通过离线检查，尚未整套上机验证。
+
+### Book One 启动背景
+
+银色车顶轮廓与 BOOK ONE 字标位于屏幕上方，中部留给启动卷。预览图仅展示背景。本机引导日志显示 OpenCanopy 使用 GoldenGate，内屏为 3200 × 1800，UIScale 为 2。这款非官方主题只改变选盘界面，保留固件画面、系统启动标志和原有图标。
+
+现有 GoldenGate 用户只需把 [Background.icns](EFI/OC/Resources/Image/Acidanthera/GoldenGate/Background.icns) 放到 EFI 分区的 `EFI/OC/Resources/Image/Acidanthera/GoldenGate/`，无需替换个人配置。如已有同名文件请先单独保存。移除该文件或还原先前版本即可撤销。其他主题不自动使用该图。OpenCanopy 将背景居中显示，低分辨率下可能裁切。
+
+文件由 OpenCore 1.0.7 的 `icnspack` 打包。运行 `python3 scripts/check_background.py` 可核对 1600 × 900 和 3200 × 1800 两层 PNG 的尺寸、校验和及预览。已完成离线检查，尚未实机确认显示效果。
 
 ### 选择分支和准备启动
 
@@ -73,6 +83,14 @@ recovered after removing `niog=2`. Login still showed occasional stalls.
 Short manual sleep and wake worked on AC with an earlier configuration.
 See the [test results and recovery notes](docs/Tahoe-25G83.md) and
 [中文实测记录](docs/Tahoe-25G83.md#中文实测记录) before updating.
+
+### Book One picker artwork
+
+The [preview](docs/BookOne.png) shows the background alone. The silver roofline sits above the boot volumes. This unofficial artwork changes only the OpenCanopy picker. The firmware splash, OS boot logo and volume icons stay intact.
+
+The Book One boot log reports GoldenGate at 3200 × 1800 with UIScale 2. Existing GoldenGate users can copy just [Background.icns](EFI/OC/Resources/Image/Acidanthera/GoldenGate/Background.icns) into `EFI/OC/Resources/Image/Acidanthera/GoldenGate/` on the EFI partition. Keep any existing background for rollback. Remove the added file or restore the old one to revert. Other variants use their own folders. OpenCanopy centers the image and may crop it at lower resolutions.
+
+Packed with OpenCore 1.0.7 `icnspack`. Run `python3 scripts/check_background.py` to validate the 1600 × 900 and 3200 × 1800 records, PNG checksums and preview. The artwork has passed offline checks. Its appearance at boot is still unconfirmed.
 
 ### Before booting
 
