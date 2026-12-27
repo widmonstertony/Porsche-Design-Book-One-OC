@@ -2,6 +2,11 @@
 
 [中文说明](#zh) · [English guide](#en) · [26.7.4 实测 / Tests](docs/Tahoe-25G429.md) · [26.6.2](docs/Tahoe-25G83.md)
 
+**[HD 620 实验后黑屏或重启 → 恢复指南](docs/hd620-recovery.md#zh)**　先从固件选原来的 `EFI/OC/OpenCore.efi`。如需停用实验入口，可从 Windows 或 U 盘将独立的 `EFI/OC-HD620` 改名。
+
+**[Black screen or boot loop after the HD 620 experiment → Recovery guide](docs/hd620-recovery.md#en)**
+Select the original `EFI/OC/OpenCore.efi` in firmware first. If needed, rename the separate `EFI/OC-HD620` directory from Windows or USB.
+
 ![Book One · OpenCanopy background / 启动菜单背景](docs/BookOne.png)
 
 <a id="zh"></a>
