@@ -2,10 +2,10 @@
 
 [中文说明](#zh) · [English guide](#en) · [26.7.4 实测 / Tests](docs/Tahoe-25G429.md) · [26.6.2](docs/Tahoe-25G83.md)
 
-**[HD 620 实验后黑屏或重启 → 恢复指南](docs/hd620-recovery.md#zh)**　先从固件选原来的 `EFI/OC/OpenCore.efi`。如需停用实验入口，可从 Windows 或 U 盘将独立的 `EFI/OC-HD620` 改名。
+**[HD 620 实验后黑屏或重启 → 恢复指南](docs/hd620-recovery.md#zh)**　若实验驱动已加入默认引导，正常重启选 macOS 即可测试。失败时从 Windows 或安装 U 盘恢复本机的 `EFI/OC/config-before-HD620Pair.plist`。`EFI/OC-HD620` 也是实验引导，不能用于回退。
 
 **[Black screen or boot loop after the HD 620 experiment → Recovery guide](docs/hd620-recovery.md#en)**
-Select the original `EFI/OC/OpenCore.efi` in firmware first. If needed, rename the separate `EFI/OC-HD620` directory from Windows or USB.
+If the default loader includes the trial drivers, restart and choose macOS as usual. If it fails, restore this machine’s `EFI/OC/config-before-HD620Pair.plist` from Windows or a bootable installer USB. The separate `EFI/OC-HD620` also runs the trial drivers.
 
 ![Book One · OpenCanopy background / 启动菜单背景](docs/BookOne.png)
 
