@@ -8,6 +8,17 @@ import sys
 root = Path(__file__).resolve().parents[1]
 oc = root / "EFI/OC"
 guid = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
+wifi = "AirportItlwm-AWDL1116.kext"
+bt = "BlueToolFixup-AWDL1116.kext"
+touch = "VoodooI2CServices-QP114.kext"
+usb_map = "USBPorts-QP114.kext"
+trial_names = ("hd620", "kbli915", "kblaccel", "nvmtldriver", "nmxgpu", "nmxaccel")
+debug_files = {
+    "BOOT/BOOTx64.efi": "d56d0d9f76cb3f05870592c63e66be33db779a37276033f4c309de0461ca928f",
+    "OC/OpenCore.efi": "5b8f26a522aaef7d55fc1aa74b793e7ded5ced343819820711ecddf1a08ff2c8",
+    "OC/Drivers/OpenRuntime.efi": "515691c0478f27d49a3be7e703acbd9f90b35bb2cd34847041b969de6d0cec55",
+    "OC/Drivers/OpenCanopy.efi": "419663d82e1ba8fcc073ff3b157edae640fc363670f1e207c06b886e18608abb",
+}
 
 
 def require(ok, reason):
@@ -19,6 +30,19 @@ def read(path):
     return plistlib.loads(path.read_bytes())
 
 
+def check_tree():
+    efi = root / "EFI"
+    for rel, expected_hash in debug_files.items():
+        require(hashlib.sha256((efi / rel).read_bytes()).hexdigest() == expected_hash,
+                "Review OpenCore 1.0.7 DEBUG file " + rel)
+    for path in efi.rglob("*"):
+        name = path.name.lower()
+        require(not path.is_symlink() and not any(t in name for t in trial_names),
+                "Unexpected link or graphics trial file in EFI")
+        if name.startswith("config") and name.endswith(".plist"):
+            require(path == oc / "config.plist", "Remove private configuration backups from EFI")
+
+
 def check(path):
     cfg = read(path)
     g = cfg["PlatformInfo"]["Generic"]
@@ -26,6 +50,12 @@ def check(path):
     require(g["ROM"] == b"" and g["SystemUUID"] == "00000000-0000-0000-0000-000000000000"
             and g["MLB"] == g["SystemSerialNumber"] == "REPLACE_WITH_YOUR_OWN",
             "Remove private identifiers before publishing")
+    security = cfg["Misc"]["Security"]
+    require(not any(security[k] for k in ("EnablePassword", "PasswordHash", "PasswordSalt")),
+            "Remove local boot passwords before publishing")
+    require(cfg["UEFI"]["Quirks"]["RequestBootVarRouting"], "Review boot variable routing")
+    require(not any(name in str(cfg).lower() for name in trial_names),
+            "Remove experimental display entries from both profiles")
     for section, entries, directory in (("ACPI", "Add", "ACPI"), ("UEFI", "Drivers", "Drivers"),
                                         ("Misc", "Tools", "Tools")):
         for item in cfg[section][entries]:
@@ -48,34 +78,51 @@ def check(path):
             binary = bundle / item["ExecutablePath"]
             require(binary.is_file() and binary.stat().st_size > 0
                     and binary.name == info["CFBundleExecutable"], name)
-        if name == "AirportItlwm.kext":
+        if name == wifi:
             require("0x24f38086" in info["IOKitPersonalities"]["itlwm"]["IOPCIMatch"].lower().split(),
                     "AC 8260 PCI ID missing")
             require((item["MinKernel"], item["MaxKernel"]) == ("25.0.0", "25.99.99"), "Darwin range")
-    require("AirportItlwm.kext" in enabled and "itlwm.kext" not in enabled, "Expected native Wi-Fi only")
+    require(wifi in enabled and not {"AirportItlwm.kext", "itlwm.kext"}.intersection(enabled),
+            "Expected only the selected AirportItlwm build")
     for name in ("NoTouchID.kext", "CtlnaAHCIPort.kext"):
         entries = [k for k in cfg["Kernel"]["Add"] if k["BundlePath"] == name]
         require(len(entries) == 1 and entries[0]["Enabled"] is False
                 and (oc / "Kexts" / name / entries[0]["PlistPath"]).is_file(),
                 "Keep one disabled entry and its bundle for rollback: " + name)
-    require({"BlueToolFixup.kext", "IntelBluetoothFirmware.kext", "USBPorts-MacBookPro.kext",
-             "NVMeFix.kext"} <= enabled.keys() and "IntelBTPatcher.kext" not in enabled, "Driver regression")
+    require({bt, "IntelBluetoothFirmware.kext", usb_map, "NVMeFix.kext", touch,
+             "VoodooI2C.kext", "VoodooI2CHID.kext"} <= enabled.keys(), "Driver regression")
+    require(not {"IntelBTPatcher.kext", "BlueToolFixup.kext", "USBPorts-MacBookPro.kext",
+                 "VoodooI2C.kext/Contents/PlugIns/VoodooI2CServices.kext"}.intersection(enabled),
+            "Conflicting Bluetooth, port map or touch service")
+    require({"com.zxystd.AirportItlwm", "as.acidanthera.BlueToolFixup",
+             "com.alexandred.VoodooI2CServices", "com.Headsoft.USBPorts"} <= bundle_ids,
+            "Unexpected wireless, touch service or port map identifier")
     expected = {"SimpleHDA": "1.0.3", "Lilu": "1.7.2", "WhateverGreen-1.7.1": "1.7.1",
                 "VirtualSMC-1.3.8": "1.3.8", "SMCProcessor-1.3.8": "1.3.8",
-                "SMCBatteryManager-QP114": "1.3.8"}
+                "SMCBatteryManager-QP114": "1.3.8", "VoodooI2CServices-QP114": "1",
+                "AirportItlwm-AWDL1116": "2.4.0", "BlueToolFixup-AWDL1116": "2.7.3"}
     for stem, version in expected.items():
         name = stem + ".kext"
         require(name in enabled, "Missing " + name)
         info = read(oc / "Kexts" / name / enabled[name]["PlistPath"])
         require(info["CFBundleVersion"] == version, "Review version of " + name)
     order = list(enabled)
+    require(order.index("Lilu.kext") < order.index("WhateverGreen-1.7.1.kext"),
+            "Keep WhateverGreen after Lilu")
+    require(order.index(touch) < order.index("VoodooI2C.kext") < order.index("VoodooI2CHID.kext"),
+            "Check QP114 touch service load order")
     battery = "SMCBatteryManager-QP114.kext"
     require(order.index("VirtualSMC-1.3.8.kext") < order.index(battery)
             and enabled[battery]["Arch"] == "x86_64", "QP114 battery load order")
-    plugin = (oc / "Kexts" / battery / enabled[battery]["ExecutablePath"]).read_bytes()
-    require(b"/Users/" not in plugin and hashlib.sha256(plugin).hexdigest() ==
-            "cbb230762eb7be777018c33d65a17b27e510474adcfefc69efbac220ad0385db",
-            "Review the stripped battery plugin")
+    for name, expected_hash in {
+        battery: "df501ea54a1b5c98e8d92cb64b311daa87dd154d5c1bc22c23a10662b2f1dedf",
+        touch: "c241747e37634d3c8820ec417534c2011b65ca26fe1f8da6eea3a7bc81e84eaf",
+        wifi: "5c543c169f2633d2cf662403f09d167ed32bc2c8b459ef99b5976848ddf6dfb5",
+        bt: "04587255f9fad4c5c854a21c4e4834a86bb70b1651ea2b7fde29282733e7f7b9",
+    }.items():
+        plugin = (oc / "Kexts" / name / enabled[name]["ExecutablePath"]).read_bytes()
+        require(b"/Users/" not in plugin and hashlib.sha256(plugin).hexdigest() == expected_hash,
+                "Review the stripped plugin " + name)
     table = "SSDT-B2ST.aml"
     require([x["Path"] for x in cfg["ACPI"]["Add"] if x["Enabled"]].count(table) == 1,
             "Missing or duplicate BAT2 table")
@@ -105,6 +152,9 @@ def check(path):
     props = cfg["DeviceProperties"]["Add"]
     audio = props["PciRoot(0x0)/Pci(0x1F,0x3)"]
     flags = cfg["NVRAM"]["Add"][guid]["boot-args"].split()
+    require(flags.count("-v") == 1 and not any(f.lstrip("-").lower().startswith(
+            ("nmx", "itlawdl", "kbl103", "igfxvesa")) for f in flags),
+            "Review verbose logging, wireless opt-in and graphics arguments")
     require([arg for arg in flags if arg.startswith("forceRenderStandby=")] == ["forceRenderStandby=0"],
             "Review the render standby workaround before changing it")
     require(flags.count("-shdavd") == 1 and "-shdaoff" not in flags
@@ -115,12 +165,13 @@ def check(path):
     require(gpu.get("disable-telemetry-load") == bytes([1, 0, 0, 0])
             and gpu.get("force-online-framebuffers") == bytes(8) and "rps-control" not in gpu,
             "Review HD 620 changes")
-    usb = read(oc / "Kexts/USBPorts-MacBookPro.kext/Contents/Info.plist")
+    usb = read(oc / "Kexts" / usb_map / "Contents/Info.plist")
     ports = usb["IOKitPersonalities"][g["SystemProductName"] + "-XHC"]["IOProviderMergeProperties"]["ports"]
     require(len(ports) == len({v["port"] for v in ports.values()}) == 15, "USB port count")
     for name, port in ports.items():
         require(port["port"] == port["usb-port-number"] and port["UsbConnector"] == port["usb-port-type"], name)
-    require(ports["HS02"]["UsbConnector"] == 255, "Internal Bluetooth port")
+    require(ports["HS02"]["UsbConnector"] == ports["SS01"]["UsbConnector"] == 255,
+            "Keep the Bluetooth port and SuperSpeed hub internal")
     require(gpu.get("framebuffer-con0-enable") == bytes.fromhex("01000000")
             and gpu.get("framebuffer-con0-flags") == bytes.fromhex("98010000")
             and gpu.get("framebuffer-camellia") == bytes(4), "Panel and display audio")
@@ -154,6 +205,7 @@ def check(path):
     return cfg
 
 
+check_tree()
 boot = check(oc / "config.plist")
 auto = check(root / "Profiles/AutoSlide.plist")
 require(boot["Misc"]["Debug"]["AppleDebug"] and boot["Misc"]["Debug"]["Target"] == 65,

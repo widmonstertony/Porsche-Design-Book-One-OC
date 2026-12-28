@@ -540,13 +540,13 @@
 				<data>
 				AQAAAA==
 				</data>
-				<key>framebuffer-con0-flags</key>
-				<data>
-				mAEAAA==
-				</data>
 				<key>framebuffer-con0-enable</key>
 				<data>
 				AQAAAA==
+				</data>
+				<key>framebuffer-con0-flags</key>
+				<data>
+				mAEAAA==
 				</data>
 				<key>framebuffer-camellia</key>
 				<data>
@@ -648,6 +648,24 @@
 				<string>24.99.99</string>
 				<key>MinKernel</key>
 				<string></string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>Any</string>
+				<key>BundlePath</key>
+				<string>AppleALC-Tahoe.kext</string>
+				<key>Comment</key>
+				<string>Disabled on Tahoe: VoodooHDA system extension replaces removed AppleHDA</string>
+				<key>Enabled</key>
+				<false/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/AppleALC</string>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string>25.0.0</string>
 				<key>PlistPath</key>
 				<string>Contents/Info.plist</string>
 			</dict>
@@ -925,7 +943,7 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
-				<string>VoodooI2C.kext/Contents/PlugIns/VoodooI2CServices.kext</string>
+				<string>VoodooI2CServices-QP114.kext</string>
 				<key>Comment</key>
 				<string>I2CServices</string>
 				<key>Enabled</key>
@@ -1015,7 +1033,7 @@
 				<key>Arch</key>
 				<string>Any</string>
 				<key>BundlePath</key>
-				<string>USBPorts-MacBookPro.kext</string>
+				<string>USBPorts-QP114.kext</string>
 				<key>Comment</key>
 				<string></string>
 				<key>Enabled</key>
@@ -1069,9 +1087,9 @@
 				<key>Arch</key>
 				<string>Any</string>
 				<key>BundlePath</key>
-				<string>BlueToolFixup.kext</string>
+				<string>BlueToolFixup-AWDL1116.kext</string>
 				<key>Comment</key>
-				<string>Tahoe Intel AC 8260 Bluetooth</string>
+				<string>Book One AWDL 20261116 BlueToolFixup test</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1089,7 +1107,7 @@
 				<key>BundlePath</key>
 				<string>IntelBluetoothFirmware.kext</string>
 				<key>Comment</key>
-				<string>Tahoe Intel AC 8260 Bluetooth</string>
+				<string>Tahoe-only AC 8260 Bluetooth firmware; compatibility enabled by boot argument</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1141,9 +1159,9 @@
 				<key>Arch</key>
 				<string>Any</string>
 				<key>BundlePath</key>
-				<string>AirportItlwm.kext</string>
+				<string>AirportItlwm-AWDL1116.kext</string>
 				<key>Comment</key>
-				<string>Tahoe AC 8260 native Wi-Fi - Eric Fix31</string>
+				<string>Book One AWDL 20261116 AirportItlwm test</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1914,7 +1932,7 @@
 			<key>ReloadOptionRoms</key>
 			<false/>
 			<key>RequestBootVarRouting</key>
-			<false/>
+			<true/>
 			<key>ResizeGpuBars</key>
 			<integer>-1</integer>
 			<key>ResizeUsePciRbIo</key>

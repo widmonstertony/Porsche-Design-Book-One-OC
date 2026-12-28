@@ -1,0 +1,168 @@
+--- a/Sensors/SMCBatteryManager/ACPIACAdapter.cpp
++++ b/Sensors/SMCBatteryManager/ACPIACAdapter.cpp
+@@ -6,16 +6,14 @@
+ //
+ 
+ #include "ACPIACAdapter.hpp"
++#include "QP114Rate.hpp"
+ 
+ #include <Headers/kern_util.hpp>
+ 
+ bool ACPIACAdapter::updateStatus() {
+-	UInt32 acpi = 0;
+-	bool connected = false;
+-	if (device->evaluateInteger(AcpiPowerSource, &acpi) == kIOReturnSuccess) {
+-		DBGLOG("acpic", "return power source %x for %d", acpi, id);
+-		connected = acpi ? true : false;
+-	}
++	const bool connected = QP114PowerSource([this](uint32_t &raw) {
++		return device->evaluateInteger(AcpiPowerSource, &raw) == kIOReturnSuccess;
++	});
+ 
+ 	IOSimpleLockLock(adapterInfoLock);
+ 	adapterInfo->connected = connected;
+--- a/Sensors/SMCBatteryManager/ACPIBattery.cpp
++++ b/Sensors/SMCBatteryManager/ACPIBattery.cpp
+@@ -9,6 +9,7 @@
+ #include <IOKit/battery/AppleSmartBatteryCommands.h>
+ #include <Headers/kern_util.hpp>
+ #include <Headers/kern_compat.hpp>
++#include <Headers/kern_time.hpp>
+ 
+ uint32_t ACPIBattery::getNumberFromArray(OSArray *array, uint32_t index) {
+ 	auto number = OSDynamicCast(OSNumber, array->getObject(index));
+@@ -174,9 +175,10 @@
+ 	return true;
+ }
+ 
+-bool ACPIBattery::updateRealTimeStatus(bool quickPoll) {
++bool ACPIBattery::updateRealTimeStatus(bool /*quickPoll*/) {
+ 	OSObject *acpi = nullptr;
+ 	if (device->evaluateObject(AcpiBatteryStatus, &acpi) != kIOReturnSuccess) {
++		resetRate();
+ 		//CHECKME: unsure why this should be done here, this may be a mistake
+ 		// of the original implementation, in which case no code is to be run.
+ 		IOSimpleLockLock(batteryInfoLock);
+@@ -187,6 +189,7 @@
+ 
+ 	auto status = OSDynamicCast(OSArray, acpi);
+ 	if (!status) {
++		resetRate();
+ 		IOSimpleLockLock(batteryInfoLock);
+ 		batteryInfo->connected = false;
+ 		//CHECKME: unsure why this should be done here, this may be a mistake
+@@ -294,6 +297,8 @@
+ 		st.remainingCapacity = st.remainingCapacity * 1000 / st.designVoltage;
+ 	}
+ 
++	// Keep the raw reading out of the estimator if it needs a clamp.
++	const auto observedCapacity = st.remainingCapacity;
+ 	// Sometimes this value can be either reported incorrectly or miscalculated
+ 	// and exceed the actual capacity. Simply workaround it by capping the value.
+ 	// REF: https://github.com/acidanthera/bugtracker/issues/565
+@@ -305,11 +310,10 @@
+ 		st.averageRate = st.signedAverageRateHW < 0 ? -st.signedAverageRateHW : st.signedAverageRateHW;
+ 	} else {
+ 		if (!st.presentRate || (st.presentRate == BatteryInfo::ValueUnknown)) {
+-			auto delta = (st.remainingCapacity > st.lastRemainingCapacity ?
+-						  st.remainingCapacity - st.lastRemainingCapacity :
+-						  st.lastRemainingCapacity - st.remainingCapacity);
+-			uint32_t interval = quickPoll ? 3600 / (QuickPollInterval / 1000) : 3600 / (NormalPollInterval / 1000);
+-			st.presentRate = delta * interval;
++			st.presentRate = qp114.estimate(observedCapacity, st.lastFullChargeCapacity,
++				st.state & BSTStateMask, getCurrentTimeNs());
++		} else {
++			resetRate();
+ 		}
+ 
+ 		if (!st.averageRate) {
+@@ -438,6 +442,7 @@
+ 
+ 		bool connected = (acpi & 0x10) ? true : false;
+ 		IOSimpleLockLock(batteryInfoLock);
++		if (!connected || !batteryInfo->connected || batteryInfo->state.needUpdate) resetRate();
+ 		if (connected == batteryInfo->connected && !batteryInfo->state.needUpdate) {
+ 			// No status change, most likely, just continue
+ 			if (calculatedACAdapterConnection)
+@@ -471,6 +476,7 @@
+ 		return connected;
+ 	}
+ 
++	resetRate();
+ 	// Failure to obtain battery status, this is very bad
+ 	IOSimpleLockLock(batteryInfoLock);
+ 	batteryInfo->connected = false;
+--- a/Sensors/SMCBatteryManager/ACPIBattery.hpp
++++ b/Sensors/SMCBatteryManager/ACPIBattery.hpp
+@@ -15,6 +15,7 @@
+ #include <IOKit/pwr_mgt/RootDomain.h>
+ #include <IOKit/IOTimerEventSource.h>
+ #include "BatteryManagerState.hpp"
++#include "QP114Rate.hpp"
+ 
+ class ACPIBattery {
+ public:
+@@ -124,7 +125,9 @@
+ 	 */
+ 	bool averageRateAvailable {false};
+ 
++void resetRate() { qp114.reset(); }
+ private:
++	QP114Rate qp114 {};
+ 	uint32_t getNumberFromArray(OSArray *array, uint32_t index);
+ 
+ 	void getStringFromArray(OSArray *array, uint32_t index, char *dst, uint32_t dstSize);
+--- a/Sensors/SMCBatteryManager/BatteryManager.cpp
++++ b/Sensors/SMCBatteryManager/BatteryManager.cpp
+@@ -223,6 +223,7 @@
+ 
+ void BatteryManager::wake() {
+ 	IOLockLock(mainLock);
++	for (uint32_t i=0;i<batteriesCount;++i) batteries[i].resetRate();
+ 	checkDevices();
+ 	IOLockUnlock(mainLock);
+ 
+--- /dev/null
++++ b/Sensors/SMCBatteryManager/QP114Rate.hpp
+@@ -0,0 +1,41 @@
++#pragma once
++#include <stdint.h>
++
++// Per physical slot, protected by BatteryManager::mainLock. No timers.
++// _QDE and _QDF may each emit five notifications in one transition.
++struct QP114Rate {
++    uint64_t referenceNs = 0;
++    uint32_t capacity = 0, direction = 0;
++    void reset() { referenceNs=0; capacity=direction=0; }
++
++    // Returns a non-negative mA magnitude. The caller applies the BST sign.
++    uint32_t estimate(uint32_t nowCapacity, uint32_t full, uint32_t mode, uint64_t nowNs) {
++        if (!nowNs || !nowCapacity || !full || nowCapacity>full || full>0xffffU ||
++            (mode!=1 && mode!=2)) { reset(); return 0; }
++        const uint64_t elapsed = nowNs-referenceNs;
++        if (!referenceNs || nowNs<=referenceNs || elapsed>120000000000ULL ||
++            direction!=mode || (mode==1 ? nowCapacity>capacity : nowCapacity<capacity)) {
++            referenceNs=nowNs; capacity=nowCapacity; direction=mode;
++            return 0;
++        }
++        // Coalesce EC notifications when deriving a rate, without coalescing
++        // or deferring the actual power source, voltage, capacity or alarm.
++        if (elapsed<1000000000ULL) return 0;
++        const uint32_t delta=mode==1 ? capacity-nowCapacity : nowCapacity-capacity;
++        if (!delta && elapsed<60000000000ULL) return 0;
++        referenceNs=nowNs; capacity=nowCapacity;
++        const uint64_t rate=(uint64_t(delta)*3600000000000ULL + elapsed/2)/elapsed;
++        return rate<=32767 ? static_cast<uint32_t>(rate) : 0;
++    }
++};
++
++// Prefer a single valid firmware result, including an immediate unplug.
++// Retry an invalid reading once. Never retain a stale AC=true value.
++template<typename Read>
++static inline bool QP114PowerSource(Read read) {
++    for (unsigned i=0;i<2;++i) {
++        uint32_t raw=0;
++        if (read(raw) && raw<=1) return raw==1;
++    }
++    return false;
++}

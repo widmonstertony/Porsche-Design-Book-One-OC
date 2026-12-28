@@ -10,7 +10,9 @@
 - 在固件提供的 BAT2 方法返回零时，macOS 仍能枚举空槽，电池在位位留给固件判断。补丁只匹配这份 DSDT 的 46 字节方法体，限制表长 163131 和 OEM 表 ID。不要在其他固件上单独加载 SSDT。
 - [电池插件补丁](../patches/SMCBatteryManager/refresh.patch)让第一块电池未充满时，第二块仍得到轮询。电源菜单仍可能显示单块电池。没有验证离电续航、低电量切换、拆卸底座或容量准确度。两块电压不同，不能直接相加 mAh。读数异常时保持接电。
 - 两条原有 HPET 和 GPRW 替换限定在 DSDT。此轮成功进入桌面，在保留的最近 15 分钟引导记录中只见一次交接。IOHIDFamily 目标字节匹配，OpenCore 实际替换一次。偶发自动重启、关机停顿和长睡眠仍待验证。
-- 测试机使用 DEBUG OpenCore 和实验无线驱动，未启用 `-itlawdl`。公开版保留 RELEASE 和 Fix31。请先用独立启动介质验证，勿从公开模板覆盖自己的身份信息。
+- 当前主线已同步 OpenCore 1.0.7 DEBUG、AWDL1116 和内置集线器端口图，保留 Apple 的 Kaby Lake 显卡驱动，未启用 `-itlawdl`。[旧版 RELEASE 和 Fix31](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/e9aaddd6513e165b0ca68b88a93d60d588aa249c) 仍可回查。先在独立启动介质上写入自己的身份信息。
+- [电流估算修正](../patches/SMCBatteryManager/qp114.patch)在固件未提供电流时按每块电池实际经过的时间计算。切换供电或唤醒后重新取样。该补丁接在双槽轮询修正之后。读数仅供参考，无法改变电池健康状态。
+- [VoodooI2CServices 修正](../patches/VoodooI2CServices/detach.patch)在设备移除时检查并持有父节点。只启用独立 QP114 服务，保留 VoodooI2C 内原有的服务副本供回退。未关闭 USB 唤醒，长睡眠仍待验证。
 
 ### 如何复核和回退
 
@@ -38,9 +40,10 @@ renames are now limited to the DSDT.
 
 One handoff appeared in the 15-minute boot window for this successful login.
 The IOHIDFamily input matched and OpenCore applied one replacement. Early restarts,
-shutdown hangs and long sleep remain open. The diagnostic system ran DEBUG OpenCore
-with test wireless drivers and no AWDL argument. The public templates retain RELEASE
-and Fix31. Test them on separate boot media first.
+shutdown hangs and long sleep remain open. The public templates now match
+OpenCore 1.0.7 DEBUG and AWDL1116 without the AWDL argument. Apple Kaby Lake
+graphics remains active. The [previous RELEASE and Fix31 snapshot](https://github.com/widmonstertony/Porsche-Design-Book-One-OC/tree/e9aaddd6513e165b0ca68b88a93d60d588aa249c)
+is available for rollback. Personalize and test on separate boot media first.
 
 ### Read the two slots from the repository root
 
@@ -58,14 +61,23 @@ Alternatively restore your previous bootable EFI.
 
 Use [VirtualSMC 1.3.8](https://github.com/acidanthera/VirtualSMC/tree/1.3.8)
 with its Lilu headers and MacKernelSDK dependencies. Apply
-[refresh.patch](../patches/SMCBatteryManager/refresh.patch) at the source root with
-`git apply`. Build the SMCBatteryManager Release target for x86_64.
+[refresh.patch](../patches/SMCBatteryManager/refresh.patch) followed by
+[qp114.patch](../patches/SMCBatteryManager/qp114.patch) at the source root
+with `git apply`. The second patch uses elapsed time per pack to estimate missing
+current readings and starts fresh after wake or power transitions. It cannot
+repair a failing cell. Build the SMCBatteryManager Release target for x86_64.
 The public copy has debug symbols stripped with `strip -S`. All eight file-backed sections,
 the imported symbols and the UUID match the tested copy. See the
 [license](../Licenses/VirtualSMC/LICENSE.txt). Compile the
 [ACPI source](../patches/SMCBatteryManager/SSDT-B2ST.dsl) with iASL 20250404.
 Use the repository checks before personalization. The combined public EFI has only
 been checked offline.
+
+For the touch service, apply [detach.patch](../patches/VoodooI2CServices/detach.patch)
+inside the [VoodooI2CServices source directory](https://github.com/VoodooI2C/VoodooI2C/tree/v2.9.1/Dependencies/VoodooI2CServices)
+from VoodooI2C 2.9.1. The service checks and retains its parent during removal.
+Only the standalone QP114 service is selected. The original nested plugin stays
+available for rollback. USB wake remains enabled.
 
 ### Metal and fan noise
 

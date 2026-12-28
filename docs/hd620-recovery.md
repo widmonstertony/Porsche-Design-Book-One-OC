@@ -1,5 +1,9 @@
 # HD 620 启动与恢复 · HD 620 startup and recovery
 
+> **历史资料**　当前主线采用 Apple 原生加速，不需要安装实验驱动。本页的自动还原示例只适用于旧版参数和文件齐全的机器。1.0.3 / 0.4 试验使用 `nmxintel=103` 和 `nmxaccel=4`。旧备份可能还引用 `HD620Lilu.kext`，若已移除该插件，请使用自己完整且不含实验项的 EFI。不要套用旧版命令或跳过版本检查。
+>
+> **Historical guide**　Main uses Apple graphics. The recovery examples below require the original files and matching trial versions. The 1.0.3 / 0.4 trial used `nmxintel=103` and `nmxaccel=4`. Older backups may still reference `HD620Lilu.kext`. If it has been removed, restore a complete personalized EFI without those experimental entries. Keep version checks intact.
+
 [中文](#zh) · [English](#en) · [Windows](#windows) · [安装 U 盘 / USB](#usb) · [系统恢复 / System recovery](#system) · [恢复检查 / Verify](#check) · [README](../README.md)
 
 <a id="zh"></a>
